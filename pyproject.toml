@@ -1,0 +1,43 @@
+[project]
+name = "flightops-lakehouse"
+version = "0.1.0"
+description = "Plateforme de monitoring du trafic aérien : lakehouse bronze/silver/gold (streaming + batch)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "requests>=2.32",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+streaming = [
+    "confluent-kafka>=2.5",
+]
+lake = [
+    "deltalake>=0.20",
+    "pandas>=2.2",
+    "pyarrow>=16",
+]
+spark = [
+    "pyspark==3.5.3",
+    "delta-spark==3.2.1",
+]
+dbt = [
+    "dbt-duckdb>=1.8",
+]
+dashboard = [
+    "streamlit>=1.38",
+    "pandas>=2.2",
+    "pydeck>=0.9",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "ipython>=8.0",
+    "kaggle>=1.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
