@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: stg_flights
+    description: "Vols nettoyés issus de la couche Silver (un vol par ligne)."
+    columns:
+      - name: flight_date
+        tests: [not_null]
+      - name: airline_code
+        tests: [not_null]
+
+  - name: retards_par_compagnie
+    description: "Agrégats de retards et d'annulations par compagnie aérienne."
+    columns:
+      - name: airline_code
+        tests: [unique, not_null]
+
+  - name: trafic_par_aeroport
+    description: "Trafic et retards au départ, par aéroport d'origine."
+    columns:
+      - name: aeroport
+        tests: [unique, not_null]

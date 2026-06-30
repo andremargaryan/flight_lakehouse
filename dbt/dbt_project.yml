@@ -1,0 +1,12 @@
+name: "flightops"
+version: "1.0.0"
+profile: "flightops"
+
+model-paths: ["models"]
+
+models:
+  flightops:
+    staging:
+      +materialized: view
+    gold:
+      +materialized: table
