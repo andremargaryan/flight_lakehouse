@@ -2,7 +2,7 @@
 
 > Plateforme de monitoring du trafic aérien en quasi-temps réel : ingestion (streaming + batch),
 > architecture lakehouse **bronze / silver / gold**, traitement **Spark**, transformation **dbt**,
-> orchestration **Airflow**, et dashboard **Streamlit**.
+> orchestration **Airflow**, et dashboard **Plotly Dash**.
 
 **Statut :** 🚧 en construction — Phase 1 (ingestion streaming opérationnelle).
 
@@ -15,9 +15,9 @@ OpenSky API ──► Producer Python ──► Redpanda (Kafka) ──► Spark
                                                                                      ▼
 AviationStack API ──► Airflow DAG (batch) ──► Bronze (MinIO + Delta) ──► Spark jobs ─► Silver (Delta)
                                                                                      │
-                                                                          dbt (DuckDB) ─► Gold
+                                                                          dbt (BigQuery) ─► Gold
                                                                                      │
-                                                                          Streamlit dashboard (+ ML)
+                                                                          Plotly Dash (+ ML)
 ```
 
 ## Stack technique
@@ -26,13 +26,13 @@ AviationStack API ──► Airflow DAG (batch) ──► Bronze (MinIO + Delta)
 |---|---|---|
 | Ingestion temps réel | Redpanda (Kafka-compatible) | ✅ producer OpenSky → topic |
 | Ingestion batch | Python + dataset Kaggle Flight Delays | ✅ CSV → Bronze (delta-rs) |
-| Stockage lakehouse | MinIO (S3) + **Delta Lake** | ✅ Bronze peuplé (5.8M vols, partitionné mois) |
-| Traitement distribué | Apache Spark (PySpark) | ⬜ |
-| Transformation analytique | dbt + DuckDB | ⬜ |
+| Stockage lakehouse | MinIO (S3) + **Delta Lake** | ✅ Bronze + Silver (5.8M vols) |
+| Traitement distribué | Apache Spark (PySpark) | ✅ batch Bronze→Silver + streaming Kafka→Silver |
+| Transformation analytique | dbt + BigQuery | ✅ Gold (retards/trafic) + 6 tests |
 | Orchestration | Apache Airflow (slim, LocalExecutor) | ✅ DAG bronze (download→ingest→validate) |
 | Infra as Code | Terraform | ⬜ |
 | Conteneurisation | Docker + docker-compose | ⬜ |
-| Visualisation | Streamlit | ⬜ |
+| Visualisation | Plotly Dash | ✅ carte live + retards/trafic |
 
 ## Contraintes & choix d'architecture
 
@@ -64,6 +64,28 @@ uv run python -m ingestion.batch.ingest_flights
 # Orchestration Airflow (profil dédié ; arrêter "core" avant pour la RAM) :
 docker compose --profile airflow up -d --build   # UI: http://localhost:8088 (admin/admin)
 docker compose --profile airflow down            # tout arrêter
+
+# Spark (local, JDK 17 ; MinIO doit tourner) : Bronze -> Silver
+uv sync --extra spark
+docker compose --profile storage up -d
+uv run python -m spark.jobs.bronze_to_silver_flights
+
+# Spark Structured Streaming : Kafka -> Silver (Redpanda doit tourner)
+docker compose --profile streaming up -d
+uv run python -m ingestion.streaming.opensky_producer --once   # alimenter le topic
+uv run python -m spark.jobs.stream_positions_to_silver         # drainer -> silver/positions
+
+# Gold : charger Silver -> BigQuery, puis transformer avec dbt (cf. .env pour la config GCP)
+uv sync --extra dbt
+uv run python -m warehouse.load_to_bigquery                    # EL : Silver -> BigQuery raw
+set -a; . ./.env; set +a
+uv run dbt run  --project-dir dbt --profiles-dir dbt           # T : modèles Gold
+uv run dbt test --project-dir dbt --profiles-dir dbt           # tests qualité
+
+# Dashboard Plotly Dash (MinIO doit tourner pour la carte ; config GCP dans .env)
+uv sync --extra dashboard --extra lake
+set -a; . ./.env; set +a
+uv run python -m dashboard.app                                 # http://localhost:8050
 ```
 
 > ⚠️ Machine 8 GB : la VM Docker (~3.8 GB) ne fait pas tourner toute la stack à la fois.
@@ -76,7 +98,7 @@ ingestion/   producers streaming + jobs batch
 spark/       jobs Spark (streaming & batch)
 dbt/         projet dbt (modèles silver → gold)
 airflow/     DAGs d'orchestration
-dashboard/   app Streamlit
+dashboard/   app Plotly Dash
 terraform/   infra as code (AWS)
 data/        lac local (gitignoré)
 docs/        diagrammes & notes d'architecture

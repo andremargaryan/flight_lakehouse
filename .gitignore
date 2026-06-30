@@ -18,7 +18,6 @@ secrets/
 data/
 *.parquet
 *.delta
-warehouse/
 *.duckdb
 
 # Spark
@@ -30,6 +29,7 @@ derby.log
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
+dbt/.user.yml
 
 # Airflow
 airflow/logs/
